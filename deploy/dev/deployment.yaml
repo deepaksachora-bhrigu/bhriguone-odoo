@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odoo
+  namespace: dev
+  labels:
+    app.kubernetes.io/name: odoo
+    app.kubernetes.io/part-of: odoo
+    app.kubernetes.io/component: backend
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: odoo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: odoo
+        app.kubernetes.io/part-of: odoo
+        app.kubernetes.io/component: backend
+    spec:
+      securityContext:
+        fsGroup: 101
+      containers:
+        - name: app
+          image: odoo:18.0
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: odoo-config
+              mountPath: /etc/odoo/odoo.conf
+              subPath: odoo.conf
+              readOnly: true
+            - name: odoo-filestore
+              mountPath: /var/lib/odoo/.local/share/Odoo
+          env:
+            - name: HOST
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_HOST
+            - name: PORT
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_PORT
+            - name: USER
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_USER
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_PASSWORD
+            - name: DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_NAME
+          ports:
+            - name: http
+              containerPort: 8069
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1024Mi
+          livenessProbe:
+            httpGet:
+              path: /web/health
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /web/health
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 5
+      volumes:
+        - name: odoo-config
+          configMap:
+            name: odoo-config
+        - name: odoo-filestore
+          persistentVolumeClaim:
+            claimName: odoo-filestore-pvc

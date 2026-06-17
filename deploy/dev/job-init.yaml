@@ -1,0 +1,79 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: odoo-init
+  namespace: dev
+  labels:
+    app.kubernetes.io/name: odoo
+    app.kubernetes.io/part-of: odoo
+    app.kubernetes.io/component: init
+spec:
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        fsGroup: 101
+      containers:
+        - name: odoo-init
+          image: odoo:18.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - bash
+            - -c
+            - |
+              odoo -d $DATABASE \
+                -i stock_sms \
+                --stop-after-init \
+                -c /etc/odoo/odoo.conf \
+                --db_host=$HOST \
+                --db_port=$PORT \
+                --db_user=$USER \
+                --db_password=$PASSWORD
+          env:
+            - name: HOST
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_HOST
+            - name: PORT
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_PORT
+            - name: USER
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_USER
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_PASSWORD
+            - name: DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-env
+                  key: DB_NAME
+          volumeMounts:
+            - name: odoo-config
+              mountPath: /etc/odoo/odoo.conf
+              subPath: odoo.conf
+              readOnly: true
+            - name: odoo-filestore
+              mountPath: /var/lib/odoo/.local/share/Odoo
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1024Mi
+      volumes:
+        - name: odoo-config
+          configMap:
+            name: odoo-config
+        - name: odoo-filestore
+          persistentVolumeClaim:
+            claimName: odoo-filestore-pvc

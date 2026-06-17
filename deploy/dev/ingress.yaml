@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: odoo
+  namespace: dev
+  labels:
+    app.kubernetes.io/name: odoo
+    app.kubernetes.io/part-of: odoo
+    app.kubernetes.io/component: backend
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: bhrigudev
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:eu-north-1:137373078906:certificate/523ef4c1-775a-424e-aece-06efe0288d9b
+    alb.ingress.kubernetes.io/subnets: subnet-07ecb3cc7515b74bc,subnet-01f40de32da625d64,subnet-0ce1bba83198b83df
+    alb.ingress.kubernetes.io/inbound-cidrs: 0.0.0.0/0
+spec:
+  ingressClassName: alb
+  rules:
+    - host: odoo-dev.bhriguone.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: odoo
+                port:
+                  number: 80
